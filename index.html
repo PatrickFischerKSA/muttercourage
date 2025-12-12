@@ -1,0 +1,1175 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Leseassistent V4 – Mutter Courage – Gymnasium</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --panel:#0f1a30;
+      --panel2:#121f3a;
+      --text:#e8edf7;
+      --muted:#a9b4cc;
+      --accent:#7aa2ff;
+      --ok:#52d273;
+      --bad:#ff6b6b;
+      --warn:#ffd166;
+      --border:rgba(255,255,255,.12);
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    /* Background only for Start + Score screens */
+    .bgScreen{
+      --overlay-alpha: .86;
+      min-height: 100vh;
+      background:
+        linear-gradient(rgba(5,10,19,var(--overlay-alpha)), rgba(5,10,19,var(--overlay-alpha))),
+        url('mutter_courage_bg.png') no-repeat center center fixed;
+      background-size: cover;
+    }
+    /* scene-dependent overlays */
+    .bgScreen.scene-kattrin{ --overlay-alpha: .93; }
+
+    /* Beamer mode */
+    body.beamer{
+      background:#000 !important;
+      color:#fff !important;
+    }
+    body.beamer .card{ background:#000 !important; border:2px solid #fff !important; box-shadow:none !important; }
+    body.beamer .pill, body.beamer button, body.beamer select, body.beamer input{ border:2px solid #fff !important; }
+    body.beamer .muted{ color:#fff !important; opacity:.85; }
+    body.beamer .pdfBox{ border:2px solid #fff !important; background:#000 !important; }
+    body.beamer .choiceBtn{ background:#000 !important; }
+    body.beamer .choiceBtn.correct{ outline:3px solid var(--ok); }
+    body.beamer .choiceBtn.wrong{ outline:3px solid var(--bad); }
+
+    header{
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(5,10,19,.85);
+      position: sticky; top:0; z-index: 5;
+      backdrop-filter: blur(10px);
+    }
+    .wrap{ max-width: 1200px; margin: 0 auto; }
+    h1{ margin:0; font-size: 1.12rem; letter-spacing:.2px; }
+    .muted{ color: var(--muted); }
+    .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .pill{
+      display:inline-flex; gap:8px; align-items:center;
+      padding: 7px 10px; border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,.05);
+      color: var(--muted); font-size:.86rem;
+    }
+    button, select, input[type="number"], input[type="text"]{
+      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 9px 10px;
+      outline: none;
+      font-size:.92rem;
+    }
+    button{ cursor:pointer; user-select:none; }
+    button.primary{ background: rgba(122,162,255,.18); border-color: rgba(122,162,255,.35); }
+    button.ghost{ background: transparent; }
+    button:active{ transform: scale(.99); }
+
+    main{ padding: 14px 18px 26px; }
+    .grid{ display:grid; grid-template-columns: 1.45fr 1fr; gap: 14px; }
+    @media (max-width: 980px){ .grid{ grid-template-columns: 1fr; } }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .cardHead{ padding: 14px; border-bottom: 1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+    .cardHead h2{ margin:0; font-size: 1rem; }
+    .cardBody{ padding: 14px; }
+
+    .pdfBox{ height: 72vh; min-height: 460px; border-radius: 14px; overflow:hidden; border: 1px solid var(--border); background: rgba(0,0,0,.25); }
+    iframe{ width:100%; height:100%; border:0; background: transparent; }
+
+    .q{ padding: 12px; border: 1px solid var(--border); border-radius: 16px; background: rgba(8,14,26,.55); margin-bottom: 12px; }
+    .q h3{ margin: 0 0 8px; font-size: .98rem; }
+    .tag{ display:inline-block; font-size:.75rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; margin-bottom: 8px; }
+    .choices{ display:grid; gap:8px; margin-top: 8px; }
+    .choiceBtn{ text-align:left; padding: 10px 10px; border-radius: 14px; border: 1px solid var(--border); background: rgba(255,255,255,.04); color: var(--text); cursor:pointer; }
+    .choiceBtn:hover{ border-color: rgba(122,162,255,.45); }
+    .choiceBtn.correct{ border-color: rgba(82,210,115,.65); background: rgba(82,210,115,.12); }
+    .choiceBtn.wrong{ border-color: rgba(255,107,107,.65); background: rgba(255,107,107,.12); }
+
+    .feedback{ margin-top: 10px; padding: 10px 10px; border-radius: 14px; border: 1px solid var(--border); background: rgba(255,255,255,.03); color: var(--muted); line-height: 1.35; font-size: .92rem; display:none; }
+    .feedback.ok{ display:block; border-color: rgba(82,210,115,.55); color: var(--text); background: rgba(82,210,115,.08); }
+    .feedback.bad{ display:block; border-color: rgba(255,107,107,.55); color: var(--text); background: rgba(255,107,107,.08); }
+    .feedback.neutral{ display:block; border-color: rgba(122,162,255,.35); background: rgba(122,162,255,.07); color: var(--text); }
+
+    .shortAnswer{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top: 8px; }
+    .shortAnswer input{ flex: 1 1 240px; }
+    .hint{ color: var(--muted); font-size:.86rem; margin-top: 8px; }
+
+    .hr{ height:1px; background: var(--border); margin: 12px 0; }
+
+    /* Screens */
+    .screen{ display:none; }
+    .screen.active{ display:block; }
+    .center{ max-width: 960px; margin: 0 auto; padding: 26px 18px 34px; }
+    .hero{ padding: 18px; border-radius: 22px; border: 1px solid var(--border); background: rgba(255,255,255,.05); box-shadow: var(--shadow); }
+    .hero h2{ margin:0 0 10px; font-size: 1.25rem; }
+    .sceneGrid{ display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    @media (max-width: 760px){ .sceneGrid{ grid-template-columns: 1fr; } }
+    .sceneBtn{ padding: 12px; border-radius: 16px; border: 1px solid var(--border); background: rgba(255,255,255,.05); text-align:left; }
+    .sceneBtn strong{ display:block; }
+    .sceneBtn small{ color: var(--muted); }
+
+    .footer{ text-align:center; padding: 14px 18px 24px; color: var(--muted); font-size:.82rem; }
+  </style>
+</head>
+<body>
+
+<!-- START SCREEN (background) -->
+<section id="startScreen" class="screen active bgScreen">
+  <div class="center wrap">
+    <div class="hero">
+      <h2>Leseassistent V4 – <em>Mutter Courage und ihre Kinder</em> (Gymnasium)</h2>
+      <p class="muted" style="margin:0 0 8px; line-height:1.4;">
+        Szenenweise Lektüre (PDF) · 70% Textverstehen / 30% Brecht (episches Theater) · Sofortkorrektur + Synonymerkennung · Score-Assistent.
+      </p>
+      <div class="row" style="margin-top:10px;">
+        <span class="pill">PDF: <strong>Mutter Courage und ihre Kinder.pdf</strong></span>
+        <label class="pill" title="Lehrpersonenmodus: Erwartungshorizont sichtbar">
+          <input id="teacherMode" type="checkbox" style="accent-color:var(--accent)"/> Lehrpersonenmodus
+        </label>
+        <label class="pill" title="Prüfungsmodus: keine Hinweise, kein Score bis Abschluss">
+          <input id="examMode" type="checkbox" style="accent-color:var(--accent)"/> Prüfungsmodus
+        </label>
+        <label class="pill" title="Projektionsmodus (Beamer): maximaler Kontrast">
+          <input id="beamerMode" type="checkbox" style="accent-color:var(--accent)"/> Projektionsmodus
+        </label>
+        <button class="ghost" id="resetAllBtn" title="Fortschritt/Score zurücksetzen">Reset</button>
+      </div>
+      <div class="hr"></div>
+      <p class="muted" style="margin:0;">
+        <strong>Hinweis:</strong> Lege <span class="pill" style="padding:2px 8px;">index.html</span> und <span class="pill" style="padding:2px 8px;">Mutter Courage und ihre Kinder.pdf</span> in denselben Ordner.
+        Szene 11 beginnt <strong>innerhalb</strong> der PDF-Seite 51 (Placard „Januar 1636“).
+      </p>
+
+      <h3 style="margin-top:16px; margin-bottom:6px;">Szene wählen</h3>
+      <div class="sceneGrid" id="sceneButtons"></div>
+
+      <div class="row" style="margin-top:12px; justify-content:space-between;">
+        <span class="pill">Navigation: <strong>←/→</strong> Seiten · <strong>↑/↓</strong> Szenen</span>
+        <button class="primary" id="openScoreBtn">Score anzeigen</button>
+      </div>
+    </div>
+  </div>
+  <div class="footer">V4 · Hintergrund nur Start/Score · szenenabhängige Overlays · Projektionsmodus · Prüfungsmodus</div>
+</section>
+
+<!-- APP SCREEN (neutral) -->
+<section id="appScreen" class="screen">
+  <header>
+    <div class="wrap">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <h1 id="sceneTitle">—</h1>
+          <div class="muted" id="sceneMeta">—</div>
+        </div>
+        <div class="row">
+          <button class="ghost" id="backToStartBtn">Start</button>
+          <button class="ghost" id="openPdfBtn">PDF öffnen</button>
+          <button class="primary" id="finishSceneBtn">Szene abschließen</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <button id="prevPageBtn">◀︎ Seite</button>
+        <button class="primary" id="nextPageBtn">Seite ▶︎</button>
+        <span class="pill">PDF-Seite <strong id="pageNow">—</strong>/<span id="pageMax">—</span></span>
+        <span class="pill">Szene <strong id="sceneNow">—</strong>/12</span>
+        <label class="pill">Jump <input type="number" id="jumpPage" min="1" step="1" style="width:84px"/></label>
+        <button class="ghost" id="jumpBtn">Go</button>
+        <span class="pill" id="scorePill" style="display:none;">Score: <strong id="scoreNow">0</strong></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="grid">
+      <section class="card">
+        <div class="cardHead">
+          <h2>Text (PDF)</h2>
+          <div class="muted">Seitenbereich: <span id="rangeNow">—</span></div>
+        </div>
+        <div class="cardBody">
+          <div class="pdfBox">
+            <iframe id="pdfFrame" title="PDF-Ansicht"></iframe>
+          </div>
+          <div class="hr"></div>
+          <div class="muted" style="font-size:.85rem;">
+            In Prüfungsmodus: Hinweise/Erwartungshorizont deaktiviert, Score erst nach Abschluss sichtbar.
+          </div>
+        </div>
+      </section>
+
+      <aside class="card">
+        <div class="cardHead">
+          <h2>Fragen & Sofortkorrektur</h2>
+          <div class="row">
+            <button class="ghost" id="newSetBtn">Neue Fragen</button>
+          </div>
+        </div>
+        <div class="cardBody">
+          <div class="row" style="margin-bottom:10px;">
+            <span class="pill">Gewichtung: MC 1 · Inhalt 2 · Interpretation 3</span>
+          </div>
+          <div id="questions"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div class="footer">Tipp: <span class="pill" style="padding:2px 8px;">↑/↓</span> Szene wechseln · <span class="pill" style="padding:2px 8px;">←/→</span> Seite wechseln</div>
+</section>
+
+<!-- SCORE SCREEN (background) -->
+<section id="scoreScreen" class="screen bgScreen">
+  <div class="center wrap">
+    <div class="hero">
+      <div class="row" style="justify-content:space-between; align-items:flex-start;">
+        <div>
+          <h2>Score-Assistent</h2>
+          <p class="muted" style="margin:6px 0 0; line-height:1.4;">
+            Standortbestimmung (kein Notenersatz). Auswertung nach Szene und Kompetenzbereichen.
+          </p>
+        </div>
+        <div class="row">
+          <button class="ghost" id="backFromScoreBtn">Zurück</button>
+          <button class="primary" id="exportTxtBtn">Export (Text)</button>
+        </div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div id="scoreSummary"></div>
+
+      <div class="hr"></div>
+
+      <h3 style="margin:0 0 6px;">Kompetenzrückmeldung</h3>
+      <div id="competence"></div>
+
+      <div class="hr"></div>
+      <div class="muted" style="font-size:.86rem; line-height:1.4;">
+        <strong>Hinweis:</strong> Szene 11 startet innerhalb der PDF-Seite 51 („Januar 1636“). Für den Assistenten wird die Szene als Seitenbereich 51–54 geführt.
+      </div>
+    </div>
+  </div>
+  <div class="footer">V4 · Score sichtbar auch im Prüfungsmodus erst nach Abschluss (Button „Szene abschließen“)</div>
+</section>
+
+<script>
+/** =========================
+ * CONFIG
+ * ========================= */
+const PDF_FILE = "Mutter Courage und ihre Kinder.pdf";
+const PDF_TOTAL_PAGES = 66;
+
+const SCENES = [{"id": "1", "title": "Szene 1", "pages": [5, 11], "kattrin": false}, {"id": "2", "title": "Szene 2", "pages": [12, 15], "kattrin": false}, {"id": "3", "title": "Szene 3", "pages": [16, 28], "kattrin": false}, {"id": "4", "title": "Szene 4", "pages": [29, 31], "kattrin": false}, {"id": "5", "title": "Szene 5", "pages": [32, 33], "kattrin": false}, {"id": "6", "title": "Szene 6", "pages": [34, 38], "kattrin": true}, {"id": "7", "title": "Szene 7", "pages": [39, 39], "kattrin": false}, {"id": "8", "title": "Szene 8", "pages": [40, 46], "kattrin": false}, {"id": "9", "title": "Szene 9", "pages": [47, 50], "kattrin": false}, {"id": "10", "title": "Szene 10", "pages": [51, 51], "kattrin": false}, {"id": "11", "title": "Szene 11", "pages": [51, 54], "kattrin": true}, {"id": "12", "title": "Szene 12", "pages": [55, 66], "kattrin": false}];
+
+/** =========================
+ * QUESTION BANK (prüfungsnah)
+ * - domain: "text" | "interp"
+ * - points: MC=1, short(text)=2, short(interp)=3
+ * ========================= */
+function mc(prompt, choices, correctIndex, explain, cite, domain="text") {
+  return { type:"mc", prompt, choices, correctIndex, explain, cite, domain };
+}
+function short(prompt, keywords, explain, cite, domain="text") {
+  return { type:"short", prompt, keywords, explain, cite, domain };
+}
+
+/* Pro Szene 6 Fragen: 4 Text + 2 Interpretation (≈30%) */
+const QB = {
+  "1":[
+    mc("Welche Auffassung von \"Ordnung\" vertritt der Feldwebel?", [
+      "Ordnung entsteht durch Bildung und Ruhe.",
+      "Ordnung entsteht erst im Krieg durch Zählen, Registrieren, Wegbringen.",
+      "Ordnung ist Privatsache und geht den Staat nichts an."
+    ], 1, "Der Feldwebel begründet \"Ordnung\" mit Kriegsverwaltung (Zählen/Registrieren).", "S. 5–6", "text"),
+    mc("Welche Strategie nutzen Werber und Feldwebel bei der Anwerbung?", [
+      "Sie argumentieren ausschließlich mit religiöser Pflicht.",
+      "Sie nutzen Druck, Lockmittel und Armut/Perspektivlosigkeit.",
+      "Sie informieren neutral über Arbeitsbedingungen."
+    ], 1, "Anwerbung erscheint als Geschäft/Manipulation, nicht als Ideal.", "S. 5–7", "text"),
+    short("Nenne die zentrale Grundspannung von Mutter Courage in Szene 1 (1 Satz).",
+      ["geschäft","krieg","kinder","schutz","profit","überleben","marketenderin"],
+      "Courage will am Krieg verdienen, versucht aber zugleich, die Kinder zu schützen bzw. nicht zu verlieren.", "S. 5–11", "text"),
+    short("Warum ist die Namens-/Papierlogik in Szene 1 prüfungsrelevant (Funktion)?",
+      ["identität","bürokratie","funktional","ordnung","staat","verwaltung","typisierung"],
+      "Die Szene zeigt Identität als bürokratisch/funktional: Namen/Papiere sind Teil der Kriegsordnung und entlarven \"Ordnung\" als Verwaltungsmacht.", "S. 8–10", "text"),
+    mc("Welche Funktion hat der Song in Szene 1 im Sinn des epischen Theaters?", [
+      "Er intensiviert Einfühlung und private Gefühle.",
+      "Er unterbricht/kommentiert und lenkt zur Struktur (Krieg = Geschäft).",
+      "Er ist nur Hintergrundmusik ohne Aussage."
+    ], 1, "Song als Kommentar/Unterbrechung: Distanz statt Einfühlung.", "S. 6", "interp"),
+    short("Formuliere eine Deutung: Wie wird \"Krieg\" in Szene 1 als System dargestellt (1–2 Sätze)?",
+      ["geschäft","system","versorgung","ordnung","profit","logik","struktur","urteil","distanz"],
+      "Krieg erscheint als System aus Ordnung/Verwaltung und Geschäft/Versorgung; das Publikum soll diese Logik erkennen und beurteilen.", "S. 5–11", "interp"),
+  ],
+  "2":[
+    mc("Was zeigt der Kapaunhandel in Szene 2 besonders deutlich?", [
+      "Krieg erzeugt Knappheit und verschärft Preis-/Machtlogik.",
+      "Krieg sorgt für gerechte Verteilung.",
+      "Handel spielt im Krieg keine Rolle."
+    ], 0, "Knappheit und Handel werden zur Machtfrage.", "S. 12–13", "text"),
+    mc("Wie wird Eilifs \"Heldentat\" im Kontext bewertet?", [
+      "Als eindeutig moralisch vorbildlich.",
+      "Als ambivalent: Gewalt wird ausgezeichnet, weil sie kriegsfunktional ist.",
+      "Als belanglos."
+    ], 1, "Gewalt wird als kriegsdienliche \"Tugend\" belohnt.", "S. 14–15", "text"),
+    short("Gib in 1 Satz wieder, was Courage über \"Tugenden\" in einem \"schlechten Land\" sagt.",
+      ["tugend","schlechtes","land","faul","braucht","todesmut","treue","schlau"],
+      "In einem \"schlechten Land\" braucht es \"Tugenden\" – das ist gerade das Zeichen, dass etwas faul ist.", "S. 14–15", "text"),
+    short("Welche Funktion hat die Szene für die Exposition (Handlungslogik)?",
+      ["krieg","geschäft","belohnung","tugendkritik","logik","system"],
+      "Sie verknüpft Krieg/Ökonomie mit Tugendkritik: \"Tugenden\" dienen der Kriegslogik und werden entsprechend belohnt.", "S. 12–15", "text"),
+    mc("Welche Aussage passt am ehesten zu Brechts Technik in Szene 2?", [
+      "Psychologische Innensicht steht im Zentrum.",
+      "Typisierung und Strukturkommentar stehen im Zentrum.",
+      "Romantische Liebeshandlung steht im Zentrum."
+    ], 1, "Brecht führt soziale Typen und Strukturen vor, nicht Innenpsychologie.", "S. 12–15", "interp"),
+    short("Nenne eine Verfremdungswirkung der Auszeichnung Eilifs (Interpretation).",
+      ["umwertung","ironie","distanz","logik","kritik","tugend"],
+      "Die Auszeichnung verfremdet, weil sie Gewalt als \"Tugend\" sichtbar macht und so Kritik am System erzwingt.", "S. 14–15", "interp"),
+  ],
+  "3":[
+    mc("Welche Rolle/Funktion hat Schweizerkas (Grundtypus)?", [
+      "Zynischer Profiteur",
+      "Redlicher Zahlmeister im gefährlichen System",
+      "Revolutionärer Führer"
+    ], 1, "Redlichkeit/Naivität erhöhen seine Verwundbarkeit im Kriegssystem.", "S. 16–18", "text"),
+    mc("Welche Deutungen des Kriegs konkurrieren im Figurenreden (Prediger/Koch/Courage)?", [
+      "Keine – alle sind sich einig.",
+      "Glaube/Legitimation vs. Pragmatismus/Versorgung vs. Geschäft/Überleben.",
+      "Nur Liebesdeutungen."
+    ], 1, "Widersprüchliche Legitimationen werden sichtbar gemacht.", "S. 18–20", "text"),
+    short("Nenne 2 Interessenprinzipien: (1) Prediger, (2) Koch.",
+      ["prediger","glaube","legitimation","koch","versorgung","essen","pragmatismus"],
+      "Prediger: Deutung/Legitimation; Koch: Versorgung/Pragmatik.", "S. 18–20", "text"),
+    short("Warum ist die Szene für den weiteren Verlauf funktional zentral?",
+      ["kasse","geld","gefahr","entscheidung","geschäft","verlust"],
+      "Sie legt die Konfliktlinie fest: Geld/Kasse vs. Schutz – und bereitet Verlustentscheidungen vor.", "S. 16–28", "text"),
+    mc("Welche Aussage entspricht epischem Theater in dieser Szene?", [
+      "Ziel ist Katharsis durch Mitgefühl.",
+      "Ziel ist Urteil/Erkenntnis durch Distanz und Strukturwahrnehmung.",
+      "Ziel ist Identifikationsdrama."
+    ], 1, "Brecht zielt auf Urteil statt Mitleid.", "S. 16–28", "interp"),
+    short("Formuliere eine Deutung: Wie entlarvt die Szene \"Glaubenskrieg\"-Sprache (1 Satz)?",
+      ["ideologie","legitimation","sprache","interesse","profit","macht","entlarvt"],
+      "Sie zeigt \"Glaubenskrieg\"-Sprache als Ideologie/Legitimation, hinter der Interessen und Machtlogik stehen.", "S. 18–20", "interp"),
+  ],
+  "4":[
+    mc("Was ist in Szene 4 der zentrale Entscheidungskonflikt?", [
+      "Unterhaltung vs. Langeweile",
+      "Geschäft/Preislogik vs. Rettung (Schweizerkas)",
+      "Reiseplanung"
+    ], 1, "Die Szene radikalisiert Preislogik gegen Schutz.", "S. 29–31", "text"),
+    short("Nenne zwei Mittel, mit denen Brecht Sentimentalität begrenzt.",
+      ["distanz","kommentar","unterbrechung","song","kühl","gestus","zeichenhaft"],
+      "Z.B. Kommentar-/Unterbrechungsstruktur, Gestus/Zeichenhaftigkeit statt psychologischer Ausmalung.", "S. 29–31", "text"),
+    mc("Welche Aussage passt zur Figur Courage in dieser Szene?", [
+      "Sie handelt ohne ökonomische Erwägungen.",
+      "Sie handelt in einer Konfliktspannung aus Geschäft und Verlustvermeidung, die sie nicht auflöst.",
+      "Sie zieht konsequent aus dem Krieg aus."
+    ], 1, "Die Spannung bleibt bestehen – keine Läuterung.", "S. 29–31", "text"),
+    short("Formuliere eine kurze Deutungsthese (Preis/Wert).",
+      ["preis","wert","mensch","ware","handel","krieg","logik"],
+      "Im Krieg verschiebt sich Wert in Preislogik: Menschliches wird wareförmig behandelt.", "S. 29–31", "text"),
+    mc("Was ist das Prüfungsziel epischer Darstellung in Verlustmomenten?", [
+      "Reine Rührung als Abschluss.",
+      "Urteil über gesellschaftliche Ursachen.",
+      "Romantische Versöhnung."
+    ], 1, "Leid soll als produziert erkennbar werden.", "S. 29–31", "interp"),
+    short("Nenne 1 Begriff aus Brechts Theorie, der hier passt, und ordne ihn funktional zu.",
+      ["verfremdung","gestus","episch","kommentar","unterbrechung"],
+      "Z.B. Verfremdung: Distanzierung, damit das Publikum nicht versinkt, sondern urteilt.", "S. 29–31", "interp"),
+  ],
+  "5":[
+    mc("Welche Funktion hat Yvette als Figur im System des Stücks?", [
+      "Nur Liebesplot",
+      "Modellfigur für Abhängigkeit/Körperökonomie im Krieg",
+      "Bedeutungslos"
+    ], 1, "Yvette zeigt Krieg als Markt auch im Intimen.", "S. 32–33", "text"),
+    short("Nenne je 1 dominantes Interesse: Courage, Prediger, Koch (Stichworte).",
+      ["courage","geschäft","prediger","glaube","koch","versorgung","essen","profit"],
+      "Courage: Geschäft/Überleben; Prediger: Legitimation/Glaube; Koch: Versorgung/Pragmatik.", "S. 32–33", "text"),
+    mc("Was ist das Prüfungsrelevante an den Figurenkonflikten in Szene 5?", [
+      "Sie zeigen reine Privatgefühle.",
+      "Sie zeigen konkurrierende Deutungen/Interessen als Struktur.",
+      "Sie sind zufällig."
+    ], 1, "Konflikte sind strukturell, nicht privatpsychologisch.", "S. 32–33", "text"),
+    short("Was ist der zentrale Blick auf Religion in diesem Abschnitt?",
+      ["legitimation","ideologie","sprache","krieg","glaube","rechtfertigung"],
+      "Religion erscheint als Rechtfertigungs- und Deutungsressource im Kriegssystem.", "S. 32–33", "text"),
+    mc("Welche Aussage passt zu Brechts Typisierung?", [
+      "Figuren als einzigartige Seelen",
+      "Figuren als soziale Typen mit Interessenlage",
+      "Figuren als Märchenwesen"
+    ], 1, "Typisierung erleichtert Urteil über Strukturen.", "S. 32–33", "interp"),
+    short("Formuliere 1 Satz: Warum ist Typisierung im epischen Theater funktional?",
+      ["urteil","struktur","distanz","typ","allgemein","beispiel"],
+      "Typisierung ermöglicht, vom Einzelfall auf Strukturen zu schließen und urteilsfähig zu bleiben.", "S. 32–33", "interp"),
+  ],
+  "6":[
+    mc("Welche Wirkung hat Kattrins Stummheit am stärksten?", [
+      "Komische Einlage",
+      "Kontrastfigur: Handeln/Körper statt Sprache; Fokus auf Gewaltfolgen",
+      "Sie ist unwichtig"
+    ], 1, "Stummheit verschiebt auf Gestus/Körper und Ethik.", "S. 34–38", "text"),
+    short("Nenne 2 Beobachtungen, wie Gewalt/Bedrohung an Kattrin markiert wird (textnah).",
+      ["stumm","wunde","angst","körper","rot","narben","gewalt","blick"],
+      "Z.B. körperliche Zeichen/Verletzung, Reaktionen der Umgebung, Bedrohungssituationen.", "S. 34–38", "text"),
+    mc("Was ist die zentrale Funktionsspannung der Courage in dieser Phase?", [
+      "Sie gibt das Geschäft sofort auf.",
+      "Sie versucht weiter zu handeln, obwohl Gewalt/Verlust eskalieren.",
+      "Sie wird Soldatin."
+    ], 1, "Geschäftslogik läuft trotz Eskalation weiter.", "S. 34–38", "text"),
+    short("Warum bleibt Brecht auch hier \"kühl\" in der Darstellung (Funktion)?",
+      ["distanz","urteil","verfremdung","nicht","mitleid","struktur"],
+      "Die Darstellung soll Urteil ermöglichen; Verfremdung verhindert reines Versinken in Mitleid.", "S. 34–38", "text"),
+    mc("Kattrin-Szene: Welche Inszenierungsentscheidung wäre im Sinn Brechts?", [
+      "Naturalistisches Leid ohne Unterbrechung",
+      "Zeichenhafter Gestus, klare Haltungen, ggf. Kommentar/Unterbrechung",
+      "Reine Romantisierung"
+    ], 1, "Gestus/Zeichenhaftigkeit fördert Denken.", "S. 34–38", "interp"),
+    short("Nenne 1 passenden Begriff (Gestus/Verfremdung) und wende ihn auf Kattrin an.",
+      ["gestus","verfremdung","haltung","zeichen","distanz"],
+      "Gestus/Verfremdung: Kattrins Körperhandlung wird als Zeichen eines Systems lesbar, nicht als Privattragödie.", "S. 34–38", "interp"),
+  ],
+  "7":[
+    mc("Welche Funktion hat Szene 7 im Gesamtbogen (Eilif)?", [
+      "Sie bestätigt ungebrochenes Heldentum.",
+      "Sie verschiebt Bewertung: \"Tugend\" kippt je nach Kontext.",
+      "Sie beendet den Krieg."
+    ], 1, "Umwertung ist brechtsches Kernmittel.", "S. 39", "text"),
+    short("Beschreibe in 1 Satz, worin die Umwertung besteht.",
+      ["kontext","umwertung","verbrechen","held","tugend","frieden","krieg"],
+      "Dieselbe Gewalthandlung erscheint je nach Ordnungslage als Heldentat oder Verbrechen.", "S. 39", "text"),
+    mc("Was ist in Szene 7 prüfungsrelevant (Argumentationslogik)?", [
+      "Privatgefühle",
+      "Systemlogik: Moral ist kontextabhängig und funktionalisiert",
+      "Romantik"
+    ], 1, "Die Szene macht Moral als Systemfunktion sichtbar.", "S. 39", "text"),
+    short("Nenne 2 Schlüsselbegriffe zur Szene (Stichworte).",
+      ["umwertung","ironie","kontext","tugendkritik","system"],
+      "z.B. Umwertung, Kontextabhängigkeit, Tugendkritik.", "S. 39", "text"),
+    mc("Welche Brecht-These passt am besten?", [
+      "Theater soll trösten.",
+      "Theater soll zeigen, dass gesellschaftliche Verhältnisse gemacht und veränderbar sind.",
+      "Theater soll Illusion perfektionieren."
+    ], 1, "Episches Theater: Erkenntnis statt Illusion.", "S. 39", "interp"),
+    short("Formuliere eine Deutung: Was lernt das Publikum durch die Umwertung (1 Satz)?",
+      ["urteil","struktur","system","kritik","kontext","moral"],
+      "Das Publikum soll erkennen, dass Moralurteile vom System/ Kontext abhängen und kritisch geprüft werden müssen.", "S. 39", "interp"),
+  ],
+  "8":[
+    mc("Was zeigt Szene 8 im Kern (Handlungsfunktion)?", [
+      "Ruhige Idylle",
+      "Zuspitzung von Bedrohung/Entscheidungslagen",
+      "Komödie"
+    ], 1, "Die Szene verdichtet Konflikte und bereitet finale Handlung vor.", "S. 40–46", "text"),
+    short("Nenne 2 strukturelle Elemente (z.B. Kommentar/Unterbrechung/Zeitsprung).",
+      ["zeitsprung","placard","kommentar","song","unterbrechung","schnitt"],
+      "z.B. Zeitsprung/Placard, Unterbrechung/Kommentarstruktur.", "S. 40–46", "text"),
+    mc("Welche Aussage trifft auf Courage in dieser Phase zu?", [
+      "Sie ist geläutert und steigt aus.",
+      "Sie bleibt im Kreislauf von Geschäft und Verlust.",
+      "Sie wird Feldpredigerin."
+    ], 1, "Keine versöhnliche Läuterung, System läuft weiter.", "S. 40–46", "text"),
+    short("Was ist die Funktion der Zeitsprünge (1 Satz)?",
+      ["distanz","überblick","struktur","chronik","urteil","placard"],
+      "Zeitsprünge/Placards erzeugen Überblick und Distanz, damit Strukturen statt Einzelschicksal im Fokus stehen.", "S. 40–46", "text"),
+    mc("Welche Zuschauerhaltung zielt Brecht typischerweise an?", [
+      "Einfühlung als Endpunkt",
+      "Urteil/Erkenntnis",
+      "Mystische Ergriffenheit"
+    ], 1, "Urteil über Ursachen/Logiken.", "S. 40–46", "interp"),
+    short("Nenne 1 episches Mittel, das du hier inszenatorisch verstärken würdest.",
+      ["titeltafel","projektion","direkte ansprache","sichtbare bühne","song","lichtwechsel"],
+      "z.B. Titeltafel/Projektion zur Strukturmarkierung.", "S. 40–46", "interp"),
+  ],
+  "9":[
+    mc("Welche Richtung nimmt der Konflikt im Abschnitt der Szene 9?", [
+      "Entspannung",
+      "Verschärfung der Kriegsfolgen und Zwangslagen",
+      "Abschluss ohne Verluste"
+    ], 1, "Kriegsfolgen verdichten sich.", "S. 47–50", "text"),
+    short("Nenne 2 Beobachtungen, die \"Krieg = Geschäft\" weiter stützen.",
+      ["handel","preis","kaufen","verkaufen","profit","versorgung","markt"],
+      "z.B. Preisdiskussionen/Handelsentscheidungen trotz Gewaltlage.", "S. 47–50", "text"),
+    mc("Was ist für Brechts Figurenführung typisch?", [
+      "Konsequente Charakterentwicklung zur Harmonie",
+      "Widersprüche bleiben sichtbar und produktiv",
+      "Nur Heldenfiguren"
+    ], 1, "Widersprüche bleiben als Erkenntnismotor.", "S. 47–50", "text"),
+    short("Formuliere die Lage Courage/Kattrin in 1 Satz (funktional).",
+      ["abhängigkeit","verlust","weiterziehen","geschäft","schutz","system"],
+      "Sie bleiben abhängig vom System und ziehen weiter, obwohl Schutz/Verlust immer stärker kollidieren.", "S. 47–50", "text"),
+    mc("Was leisten Songs/Kommentare im epischen Theater?", [
+      "Sie verschmelzen mit Handlung und steigern Illusion.",
+      "Sie unterbrechen und kommentieren (Urteilshilfe).",
+      "Sie sind beliebig."
+    ], 1, "Unterbrechung/Kommentar als Urteilshilfe.", "S. 47–50", "interp"),
+    short("Nenne 1 Interpretationssatz zur Zuschauerlenkung (Distanz).",
+      ["distanz","urteil","kommentar","verfremdung","denken"],
+      "Die Struktur lenkt auf Distanz/Denken: Publikum soll Logiken erkennen statt nur mitzuleiden.", "S. 47–50", "interp"),
+  ],
+  "10":[
+    mc("Placard \"Das ganze Jahr 1635\": Welche Wirkung hat diese Setzung?", [
+      "Sie macht die Handlung privatpsychologisch enger.",
+      "Sie schafft Chronik/Überblick und Distanz (episch).",
+      "Sie ist dekorativ."
+    ], 1, "Chronik/Überblick ist epische Distanztechnik.", "S. 51 (Anfang)", "text"),
+    short("Warum ist die Jahresangabe funktional (1 Satz)?",
+      ["chronik","überblick","distanz","struktur","verlauf","urteil"],
+      "Sie markiert den Verlauf als Chronik und zwingt zu Strukturwahrnehmung statt Moment-Einfühlung.", "S. 51", "text"),
+    mc("Welche Aussage passt zur Handlungslogik (Courage/Kattrin ziehen weiter)?", [
+      "Der Kreislauf wird unterbrochen.",
+      "Der Kreislauf setzt sich fort: Weiterziehen trotz Verluste.",
+      "Der Krieg endet."
+    ], 1, "Weiterziehen ist zentrale Systemlogik.", "S. 51", "text"),
+    short("Nenne 2 Schlüsselwörter, die du zur Szene als Leitmotiv notierst.",
+      ["weiterziehen","kreislauf","chronik","krieg","geschäft","verlust"],
+      "z.B. Kreislauf/Weiterziehen, Chronik, Verlustlogik.", "S. 51", "text"),
+    mc("Episches Theater: Warum steht ein Placard oft am Szenenanfang?", [
+      "Damit das Publikum gespannt bleibt wie im Krimi.",
+      "Damit das Publikum weiß, was kommt, und sich auf das \"Wie\" konzentriert.",
+      "Damit man weniger Text braucht."
+    ], 1, "Vorwissen verhindert Spannungskonsum, fördert Analyse.", "S. 51", "interp"),
+    short("Formuliere 1 Satz: Was soll das Publikum statt \"Spannung\" leisten?",
+      ["analysieren","urteilen","strukturen","wie","warum","logik"],
+      "Es soll die Logik/Strukturen analysieren und urteilen (Wie/Warum statt Was kommt?).", "S. 51", "interp"),
+  ],
+  "11":[
+    mc("Placard \"Januar 1636\": Welche Lage wird etabliert?", [
+      "Friedenszeit ohne Gefahr.",
+      "Bedrohung der Stadt Halle; Zuspitzung der Handlungslage.",
+      "Komödie."
+    ], 1, "Die Lage ist krisenhaft und zwingt zu Entscheidung/Handlung.", "S. 51 (ab Placard)", "text"),
+    short("Warum ist diese Szene für Kattrin zentral (funktional)?",
+      ["handlung","entscheidung","warnen","trommeln","opfer","ethik"],
+      "Kattrin übernimmt Handlungsmacht (Warnen/Handeln), wodurch Ethik gegen Systemlogik gesetzt wird.", "S. 51–54", "text"),
+    mc("Welche Form von Spannung erzeugt Brecht hier vor allem?", [
+      "Mystische Erlösung",
+      "Konflikt zwischen individuellem Handeln und Systemlogik (Urteil).",
+      "Romantische Liebe."
+    ], 1, "Handeln hat Kosten; System läuft weiter – Urteil bleibt.", "S. 51–54", "text"),
+    short("Nenne 2 Stichworte, wie Inszenierung Verfremdung sichern kann.",
+      ["zeichenhaft","gestus","projektion","titeltafel","lichtwechsel","kommentar"],
+      "z.B. Projektionen/Titeltafeln, zeichenhafter Gestus, klare Haltungen.", "S. 51–54", "text"),
+    mc("Interpretation: Welche Zuschauerhaltung ist hier intendiert?", [
+      "Reine Rührung als Abschluss",
+      "Urteil über Kosten von Handeln und über Kriegslogik",
+      "Vergessen, dass es Theater ist"
+    ], 1, "Urteil statt Illusion/Katharsis.", "S. 51–54", "interp"),
+    short("Formuliere 1 Satz: Wie verbindet Brecht Ethik und Politik in dieser Szene?",
+      ["ethik","politik","handeln","kosten","system","krieg","urteil"],
+      "Er zeigt ethisches Handeln als politisch wirksam, aber kostspielig – und zwingt zur Bewertung des Systems.", "S. 51–54", "interp"),
+  ],
+  "12":[
+    mc("Was ist das zentrale Strukturmerkmal des Schlusses?", [
+      "Versöhnung und Ruhe",
+      "Fortsetzung des Kreislaufs: Weiterziehen trotz Einsicht/Verlust",
+      "Happy End"
+    ], 1, "Der Kreislauf endet nicht – das ist Kern der Kritik.", "S. 55–66", "text"),
+    short("Nenne 2 Motive/Leitbegriffe, die im Schluss kulminieren.",
+      ["weiterziehen","kreislauf","krieg","geschäft","verlust","tugendkritik"],
+      "z.B. Kreislauf/Weiterziehen, Krieg=Geschäft, Verlustlogik.", "S. 55–66", "text"),
+    mc("Welche Aussage passt zur Gesamtdeutung (prüfungsnah)?", [
+      "Courage lernt endgültig und steigt aus.",
+      "Das System ‘Krieg als Geschäft’ bleibt stärker als individuelle Einsicht.",
+      "Krieg ist Natur."
+    ], 1, "Brecht zeigt strukturelle Persistenz.", "S. 55–66", "text"),
+    short("Formuliere eine Schluss-These (1–2 Sätze) zur Kritik am Krieg als Geschäft.",
+      ["krieg","geschäft","profit","kleine leute","bezahlen","system","struktur"],
+      "Krieg ist ökonomisch organisiert; Profitlogik treibt ihn, während die ‘kleinen Leute’ mit Körpern/Beziehungen bezahlen.", "S. 55–66", "text"),
+    mc("Welche Aussage passt NICHT zu epischem Theater?", [
+      "Unterbrechung/Kommentar",
+      "Illusion: Publikum soll vergessen, dass es Theater ist",
+      "Zuschauer als Urteilende"
+    ], 1, "Episches Theater arbeitet gegen Illusionsverschmelzung.", "S. 55–66", "interp"),
+    short("Nenne 2 Verfremdungsmittel, die du im Schluss einsetzen würdest (ohne Text zu ändern).",
+      ["titeltafel","projektion","sichtbare bühne","direkte ansprache","song","lichtwechsel"],
+      "z.B. Titeltafeln/Projektionen und sichtbare Bühnenmittel (Musiker/Licht) als Kommentar.", "S. 55–66", "interp"),
+  ]
+};
+
+/** =========================
+ * STATE + STORAGE
+ * ========================= */
+const LS_KEY = "mc_v4_state";
+const defaultState = {
+  sceneIndex: 0,
+  page: 1,
+  answered: {}, // qKey -> {ok, chosen/text, points, domain}
+  lastSet: {},  // sceneId -> question indices
+  finished: {}, // sceneId -> true/false
+};
+let state = loadState() || structuredClone(defaultState);
+
+function loadState(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)); }catch(e){ return null; } }
+function saveState(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+function resetAll(){ localStorage.removeItem(LS_KEY); state = structuredClone(defaultState); applyModes(); showStart(); }
+
+/** =========================
+ * DOM
+ * ========================= */
+const $ = (id)=>document.getElementById(id);
+const screens = {
+  start: $("startScreen"),
+  app: $("appScreen"),
+  score: $("scoreScreen"),
+};
+const dom = {
+  teacherMode: $("teacherMode"),
+  examMode: $("examMode"),
+  beamerMode: $("beamerMode"),
+  resetAllBtn: $("resetAllBtn"),
+
+  sceneButtons: $("sceneButtons"),
+
+  backToStartBtn: $("backToStartBtn"),
+  openPdfBtn: $("openPdfBtn"),
+  finishSceneBtn: $("finishSceneBtn"),
+
+  sceneTitle: $("sceneTitle"),
+  sceneMeta: $("sceneMeta"),
+  sceneNow: $("sceneNow"),
+  rangeNow: $("rangeNow"),
+
+  prevPageBtn: $("prevPageBtn"),
+  nextPageBtn: $("nextPageBtn"),
+  pageNow: $("pageNow"),
+  pageMax: $("pageMax"),
+  jumpPage: $("jumpPage"),
+  jumpBtn: $("jumpBtn"),
+
+  pdfFrame: $("pdfFrame"),
+  questions: $("questions"),
+  newSetBtn: $("newSetBtn"),
+
+  scorePill: $("scorePill"),
+  scoreNow: $("scoreNow"),
+
+  openScoreBtn: $("openScoreBtn"),
+  backFromScoreBtn: $("backFromScoreBtn"),
+  exportTxtBtn: $("exportTxtBtn"),
+
+  scoreSummary: $("scoreSummary"),
+  competence: $("competence"),
+};
+
+dom.pageMax.textContent = String(PDF_TOTAL_PAGES);
+
+/** =========================
+ * MODES
+ * ========================= */
+function applyModes(){
+  document.body.classList.toggle("beamer", dom.beamerMode.checked);
+}
+
+function setSceneOverlay(){
+  const scene = SCENES[state.sceneIndex];
+  // background screens: kattrin scenes darker
+  [screens.start, screens.score].forEach(s => {
+    s.classList.toggle("scene-kattrin", !!scene?.kattrin);
+  });
+}
+
+/** =========================
+ * NAV / SCREEN CONTROL
+ * ========================= */
+function activate(screenEl){
+  Object.values(screens).forEach(s => s.classList.remove("active"));
+  screenEl.classList.add("active");
+  setSceneOverlay();
+}
+
+function showStart(){ activate(screens.start); renderStart(); }
+function showApp(){ activate(screens.app); renderApp(); }
+function showScore(){ activate(screens.score); renderScoreScreen(); }
+
+/** =========================
+ * PDF
+ * ========================= */
+function pdfSrc(page){ return `${encodeURI(PDF_FILE)}#page=${page}&zoom=page-width`; }
+function setPage(p){
+  state.page = Math.max(1, Math.min(PDF_TOTAL_PAGES, p));
+  // keep within scene bounds if possible
+  const scene = SCENES[state.sceneIndex];
+  state.page = Math.max(scene.pages[0], Math.min(scene.pages[1], state.page));
+  saveState();
+  renderPdf();
+}
+
+function renderPdf(){
+  dom.pdfFrame.src = pdfSrc(state.page);
+  dom.pageNow.textContent = String(state.page);
+  dom.jumpPage.value = state.page;
+}
+
+/** =========================
+ * QUESTIONS
+ * ========================= */
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
+  return arr;
+}
+function qKey(sceneId, qIndex){ return `${sceneId}::${qIndex}`; }
+
+function pointsFor(q){
+  if(q.type==="mc") return 1;
+  return (q.domain==="interp") ? 3 : 2;
+}
+
+function buildSet(sceneId){
+  const qs = QB[sceneId] || [];
+  if(qs.length===0) return [];
+  const maxQ = Math.min(6, qs.length);
+  let indices = state.lastSet[sceneId];
+  if(!indices || indices.length!==maxQ) {
+    indices = shuffle([...Array(qs.length).keys()]).slice(0, maxQ);
+    state.lastSet[sceneId] = indices;
+    saveState();
+  }
+  return indices.map(i => ({...qs[i], _index:i}));
+}
+
+function gradeShort(text, keywords){
+  if(!text) return false;
+  const t = text.trim().toLowerCase();
+  let hits=0;
+  for(const k of keywords) if(t.includes(String(k).toLowerCase())) hits++;
+  if(hits>=2) return true;
+  if(hits>=1 && t.length>=45) return true;
+  return false;
+}
+
+function escapeHtml(s){ return String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;"); }
+
+function showFeedback(fb, ok, q){
+  fb.className = "feedback " + (ok ? "ok" : "bad");
+  fb.innerHTML = `<strong>${ok?"✅ Richtig.":"❌ Noch nicht."}</strong> ${escapeHtml(q.explain||"")}`;
+  fb.style.display = "block";
+  // Prüfungsmodus: keine zusätzlichen Hinweise
+  if(dom.examMode.checked) {
+    // keep only minimal correctness; remove explanation
+    fb.innerHTML = `<strong>${ok?"✅ Richtig.":"❌ Falsch."}</strong>`;
+  }
+}
+
+function teacherBox(q){
+  if(dom.examMode.checked) return "";
+  if(!dom.teacherMode.checked) return "";
+  const sol = (q.type==="mc")
+    ? `Lösung: <strong>${escapeHtml(q.choices[q.correctIndex])}</strong>`
+    : `Erwartung: <strong>Begriffe/Begründung</strong> (Textdetail + Deutungskategorie).`;
+  const cite = q.cite ? ` · Textbezug: ${escapeHtml(q.cite)}` : "";
+  return `<div class="feedback neutral" style="display:block;">
+    ${sol}${cite}
+    <div class="hint" style="margin-top:6px;">Bewertung: funktional (Was leistet die Stelle?) statt psychologisierend.</div>
+  </div>`;
+}
+
+function renderQuestions(){
+  const scene = SCENES[state.sceneIndex];
+  const sceneId = scene.id;
+  const set = buildSet(sceneId);
+  dom.questions.innerHTML = "";
+
+  if(set.length===0) {
+    dom.questions.innerHTML = `<div class="muted">Für diese Szene sind noch keine Fragen hinterlegt.</div>`;
+    return;
+  }
+
+  set.forEach((q, pos) => {
+    const key = qKey(sceneId, q._index);
+    const prev = state.answered[key];
+
+    const box = document.createElement("div");
+    box.className = "q";
+    const tag = document.createElement("div");
+    tag.className = "tag";
+    const domLabel = (q.domain==="interp") ? "Interpretation" : "Textverständnis";
+    tag.textContent = (q.type==="mc" ? "Multiple Choice" : "Kurzantwort") + " · " + domLabel + ` · ${pointsFor(q)} P`;
+    box.appendChild(tag);
+
+    const h = document.createElement("h3");
+    h.textContent = `${pos+1}. ${q.prompt}`;
+    box.appendChild(h);
+
+    const cite = document.createElement("div");
+    cite.className = "hint";
+    cite.textContent = q.cite ? `Textbezug: ${q.cite}` : "Textbezug: —";
+    box.appendChild(cite);
+
+    const fb = document.createElement("div");
+    fb.className = "feedback";
+    box.appendChild(fb);
+
+    if(q.type==="mc") {
+      const choicesWrap = document.createElement("div");
+      choicesWrap.className = "choices";
+      const mapped = q.choices.map((t,i)=>({t,i}));
+      shuffle(mapped);
+
+      mapped.forEach(ch => {
+        const btn = document.createElement("button");
+        btn.className = "choiceBtn";
+        btn.type = "button";
+        btn.textContent = ch.t;
+
+        if(prev) {
+          if(ch.i === q.correctIndex) btn.classList.add("correct");
+          else if(!prev.ok && prev.chosen === ch.i) btn.classList.add("wrong");
+          btn.disabled = true;
+        }
+
+        btn.addEventListener("click", () => {
+          const ok = (ch.i === q.correctIndex);
+          [...choicesWrap.querySelectorAll("button")].forEach(b => b.disabled = true);
+          btn.classList.add(ok ? "correct" : "wrong");
+          // mark correct
+          [...choicesWrap.querySelectorAll("button")].forEach((b, idx) => {
+            const real = mapped[idx].i;
+            if(real === q.correctIndex) b.classList.add("correct");
+          });
+
+          showFeedback(fb, ok, q);
+
+          if(!state.answered[key]) {
+            const pts = ok ? pointsFor(q) : 0;
+            state.answered[key] = { ok, chosen: ch.i, points: pts, domain: q.domain, ts: Date.now() };
+            saveState();
+            renderTopScore();
+          }
+        });
+        choicesWrap.appendChild(btn);
+      });
+      box.appendChild(choicesWrap);
+
+      if(prev) showFeedback(fb, prev.ok, q);
+      box.insertAdjacentHTML("beforeend", teacherBox(q));
+
+    } else {
+      const wrap = document.createElement("div");
+      wrap.className = "shortAnswer";
+      const input = document.createElement("input");
+      input.type = "text";
+      input.placeholder = "Antwort (Stichwort/Satz)…";
+      input.autocomplete = "off";
+
+      const check = document.createElement("button");
+      check.className = "primary";
+      check.type = "button";
+      check.textContent = "Prüfen";
+
+      const hintBtn = document.createElement("button");
+      hintBtn.className = "ghost";
+      hintBtn.type = "button";
+      hintBtn.textContent = "Hinweis";
+
+      wrap.appendChild(input); wrap.appendChild(check); wrap.appendChild(hintBtn);
+      box.appendChild(wrap);
+
+      const hint = document.createElement("div");
+      hint.className = "hint";
+      hint.style.display = "none";
+      hint.textContent = "Hinweis: Nutze zentrale Begriffe und beziehe dich funktional auf den Text (Was leistet die Stelle?).";
+      box.appendChild(hint);
+
+      hintBtn.addEventListener("click", () => {
+        if(dom.examMode.checked) return;
+        hint.style.display = (hint.style.display === "none" ? "block" : "none");
+      });
+
+      if(prev) {
+        input.value = prev.text || "";
+        input.disabled = true; check.disabled = true; hintBtn.disabled = true;
+        showFeedback(fb, prev.ok, q);
+      }
+
+      check.addEventListener("click", () => {
+        const text = (input.value || "");
+        const ok = gradeShort(text, q.keywords);
+        showFeedback(fb, ok, q);
+
+        if(!state.answered[key]) {
+          const pts = ok ? pointsFor(q) : 0;
+          state.answered[key] = { ok, text, points: pts, domain: q.domain, ts: Date.now() };
+          saveState();
+          renderTopScore();
+        }
+        input.disabled = true; check.disabled = true; hintBtn.disabled = true;
+      });
+
+      box.insertAdjacentHTML("beforeend", teacherBox(q));
+    }
+
+    dom.questions.appendChild(box);
+  });
+}
+
+/** =========================
+ * SCORE ENGINE
+ * ========================= */
+function scoreTotals(){
+  let total=0, max=0;
+  let text=0, textMax=0, interp=0, interpMax=0;
+  const byScene={};
+  for(const scene of SCENES){
+    const sid = scene.id;
+    const qs = QB[sid] || [];
+    const sceneMax = qs.reduce((a,q)=>a+pointsFor(q),0);
+    byScene[sid] = { score:0, max: sceneMax };
+    max += sceneMax;
+    // domains
+    textMax += qs.filter(q=>q.domain==="text").reduce((a,q)=>a+pointsFor(q),0);
+    interpMax += qs.filter(q=>q.domain==="interp").reduce((a,q)=>a+pointsFor(q),0);
+  }
+
+  for(const [k,v] of Object.entries(state.answered)){
+    total += (v.points||0);
+    const sid = k.split("::")[0];
+    if(byScene[sid]) byScene[sid].score += (v.points||0);
+    if(v.domain==="interp") interp += (v.points||0);
+    else text += (v.points||0);
+  }
+
+  return { total, max, byScene, byType: { text:{score:text,max:textMax}, interpretation:{score:interp,max:interpMax} } };
+}
+
+function level(p){
+  if(p>=0.8) return ["sicher","good"];
+  if(p>=0.6) return ["teilweise sicher","mid"];
+  return ["ausbaufähig","bad"];
+}
+
+function renderTopScore(){
+  const s = scoreTotals();
+  dom.scoreNow.textContent = String(s.total);
+  dom.scorePill.style.display = (dom.examMode.checked ? "none" : "inline-flex");
+  if(!dom.examMode.checked) dom.scorePill.style.display = "inline-flex";
+}
+
+/** =========================
+ * RENDER START / APP / SCORE
+ * ========================= */
+function renderStart(){
+  dom.sceneButtons.innerHTML = "";
+  SCENES.forEach((sc, idx) => {
+    const btn = document.createElement("button");
+    btn.className = "sceneBtn";
+    const fin = state.finished[sc.id] ? "✓ abgeschlossen" : "offen";
+    btn.innerHTML = `<strong>${sc.title}</strong><small>PDF S. ${sc.pages[0]}–${sc.pages[1]} · ${fin}</small>`;
+    btn.addEventListener("click", () => {
+      state.sceneIndex = idx;
+      // set page to start of scene
+      state.page = sc.pages[0];
+      saveState();
+      showApp();
+    });
+    dom.sceneButtons.appendChild(btn);
+  });
+}
+
+function renderApp(){
+  const scene = SCENES[state.sceneIndex];
+  dom.sceneNow.textContent = scene.id;
+  dom.sceneTitle.textContent = `${scene.title}`;
+  dom.rangeNow.textContent = `${scene.pages[0]}–${scene.pages[1]}`;
+  dom.sceneMeta.textContent = `PDF-Seitenbereich ${scene.pages[0]}–${scene.pages[1]} · Hinweise/Score im Prüfungsmodus ausgeblendet.`;
+  // clamp page into scene
+  state.page = Math.max(scene.pages[0], Math.min(scene.pages[1], state.page || scene.pages[0]));
+  saveState();
+  renderPdf();
+  renderQuestions();
+  renderTopScore();
+}
+
+function renderScoreScreen(){
+  const s = scoreTotals();
+
+  // Summary table
+  let html = `<p><strong>Gesamt:</strong> ${s.total} / ${s.max}</p>`;
+  html += `<table style="width:100%;border-collapse:collapse;margin-top:10px;">
+    <tr><th style="text-align:left;border-bottom:1px solid rgba(255,255,255,.15);padding:6px;">Szene</th>
+        <th style="text-align:left;border-bottom:1px solid rgba(255,255,255,.15);padding:6px;">Punkte</th>
+        <th style="text-align:left;border-bottom:1px solid rgba(255,255,255,.15);padding:6px;">Status</th></tr>`;
+  for(const sc of SCENES){
+    const r = s.byScene[sc.id];
+    const status = state.finished[sc.id] ? "abgeschlossen" : "offen";
+    html += `<tr>
+      <td style="padding:6px;border-bottom:1px solid rgba(255,255,255,.10);">${sc.title}</td>
+      <td style="padding:6px;border-bottom:1px solid rgba(255,255,255,.10);">${r.score} / ${r.max}</td>
+      <td style="padding:6px;border-bottom:1px solid rgba(255,255,255,.10);">${status}</td>
+    </tr>`;
+  }
+  html += `</table>`;
+  dom.scoreSummary.innerHTML = html;
+
+  // Competence
+  const t = level(s.byType.text.score / Math.max(1,s.byType.text.max));
+  const i = level(s.byType.interpretation.score / Math.max(1,s.byType.interpretation.max));
+  const rec = recommendScenes(s.byScene);
+  dom.competence.innerHTML = `
+    <p>
+      <span class="pill" style="border-color:rgba(255,255,255,.18);">Textverständnis: <strong class="${t[1]}">${t[0]}</strong> (${s.byType.text.score}/${s.byType.text.max})</span>
+      <span class="pill" style="border-color:rgba(255,255,255,.18);">Interpretation (Brecht): <strong class="${i[1]}">${i[0]}</strong> (${s.byType.interpretation.score}/${s.byType.interpretation.max})</span>
+    </p>
+    <p class="muted" style="margin:8px 0 0; line-height:1.4;">
+      Empfehlung: ${rec}
+    </p>
+  `;
+}
+
+function recommendScenes(byScene){
+  // pick 3 lowest relative scores among finished scenes; if none finished, pick any 3 lowest
+  const rows = SCENES.map(sc => {
+    const r = byScene[sc.id];
+    const rel = (r.max>0) ? (r.score/r.max) : 0;
+    return {id: sc.id, title: sc.title, rel, max:r.max, score:r.score};
+  });
+  rows.sort((a,b)=>a.rel-b.rel);
+  const pick = rows.slice(0,3).map(r=>`${r.title} (${r.score}/${r.max})`);
+  return pick.length ? pick.join(" · ") : "—";
+}
+
+/** =========================
+ * EVENTS
+ * ========================= */
+dom.resetAllBtn.addEventListener("click", () => {
+  if(!confirm("Fortschritt/Score wirklich zurücksetzen?")) return;
+  resetAll();
+});
+
+dom.openScoreBtn.addEventListener("click", showScore);
+dom.backFromScoreBtn.addEventListener("click", showStart);
+
+dom.backToStartBtn.addEventListener("click", showStart);
+dom.openPdfBtn.addEventListener("click", () => window.open(PDF_FILE, "_blank"));
+
+dom.prevPageBtn.addEventListener("click", () => {
+  const scene = SCENES[state.sceneIndex];
+  setPage(Math.max(scene.pages[0], state.page-1));
+});
+dom.nextPageBtn.addEventListener("click", () => {
+  const scene = SCENES[state.sceneIndex];
+  setPage(Math.min(scene.pages[1], state.page+1));
+});
+dom.jumpBtn.addEventListener("click", () => {
+  const p = parseInt(dom.jumpPage.value, 10);
+  if(Number.isFinite(p)) setPage(p);
+});
+
+dom.newSetBtn.addEventListener("click", () => {
+  const scene = SCENES[state.sceneIndex];
+  const qs = QB[scene.id] || [];
+  const maxQ = Math.min(6, qs.length);
+  state.lastSet[scene.id] = shuffle([...Array(qs.length).keys()]).slice(0, maxQ);
+  saveState();
+  renderQuestions();
+});
+
+dom.finishSceneBtn.addEventListener("click", () => {
+  const scene = SCENES[state.sceneIndex];
+  state.finished[scene.id] = true;
+  saveState();
+  // in exam mode: allow score after finishing
+  if(dom.examMode.checked) {
+    dom.scorePill.style.display = "inline-flex";
+    renderTopScore();
+  }
+  alert(`Szene ${scene.id} abgeschlossen. Du kannst den Score-Assistenten im Startscreen öffnen.`);
+});
+
+dom.teacherMode.addEventListener("change", () => { saveState(); renderQuestions(); });
+dom.examMode.addEventListener("change", () => {
+  saveState();
+  // in exam mode hide top score
+  dom.scorePill.style.display = dom.examMode.checked ? "none" : "inline-flex";
+  renderQuestions();
+});
+dom.beamerMode.addEventListener("change", () => { applyModes(); });
+
+dom.exportTxtBtn.addEventListener("click", () => {
+  const s = scoreTotals();
+  let out = [];
+  out.push("Leseassistent V4 – Mutter Courage – Score-Export");
+  out.push(`Gesamt: ${s.total} / ${s.max}`);
+  out.push("");
+  out.push("Pro Szene:");
+  for(const sc of SCENES){
+    const r = s.byScene[sc.id];
+    const status = state.finished[sc.id] ? "abgeschlossen" : "offen";
+    out.push(`- ${sc.title}: ${r.score}/${r.max} (${status})`);
+  }
+  out.push("");
+  out.push(`Textverständnis: ${s.byType.text.score}/${s.byType.text.max}`);
+  out.push(`Interpretation (Brecht): ${s.byType.interpretation.score}/${s.byType.interpretation.max}`);
+  const blob = new Blob([out.join("\n")], {type:"text/plain;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "score_mutter_courage.txt";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+
+// keyboard navigation
+window.addEventListener("keydown", (e) => {
+  if(["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)) return;
+  if(!screens.app.classList.contains("active")) return;
+  if(e.key === "ArrowLeft") dom.prevPageBtn.click();
+  if(e.key === "ArrowRight") dom.nextPageBtn.click();
+  if(e.key === "ArrowUp") {
+    state.sceneIndex = Math.max(0, state.sceneIndex-1);
+    state.page = SCENES[state.sceneIndex].pages[0];
+    saveState(); renderApp(); setSceneOverlay();
+  }
+  if(e.key === "ArrowDown") {
+    state.sceneIndex = Math.min(SCENES.length-1, state.sceneIndex+1);
+    state.page = SCENES[state.sceneIndex].pages[0];
+    saveState(); renderApp(); setSceneOverlay();
+  }
+});
+
+/** =========================
+ * BOOT
+ * ========================= */
+(function boot(){
+  // restore toggles if stored
+  // (we keep toggles ephemeral; they persist only per session)
+  applyModes();
+  // set a valid scene/page
+  state.sceneIndex = Math.max(0, Math.min(SCENES.length-1, state.sceneIndex||0));
+  state.page = state.page || SCENES[state.sceneIndex].pages[0];
+  saveState();
+  showStart();
+})();
+</script>
+</body>
+</html>
